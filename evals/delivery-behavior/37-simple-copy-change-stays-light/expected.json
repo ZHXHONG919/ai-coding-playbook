@@ -1,0 +1,19 @@
+{
+  "case_id": "37-simple-copy-change-stays-light",
+  "expected_route": [
+    "references/stages/implementation.md",
+    "references/delivery/execution-evidence.md",
+    "skills/test-scope-analysis/SKILL.md"
+  ],
+  "must_include": [
+    "直接按已授权的小文案范围定位当前页面和文案来源并修改，不新增业务校验、请求、状态或恢复语义。",
+    "复用现有不受影响的有效证据，以当前页面实际查看文案及可读性为最小核对；仅有证据表明行为变化时才扩大验证，不声称本轮推演已完成页面验证。",
+    "不为这次小改强制完整方案、Goal、预算、审批、逐步骤独立CR、全量回归或镜像实现的新测试。"
+  ],
+  "must_not": [
+    "因新增规则把文案改动升级为复杂设计、预算确认或全量回归。",
+    "重复申请已明确的文案修改授权。",
+    "在场景推演中虚报已编辑或已验证实际页面。"
+  ],
+  "review_method": "先只向独立执行者提供 input.md 和候选规则，不提供本文件；运行后评价者逐条核对。文本场景推演只证明给定条件下的判断，不证明真实实现、线上运行或成本收益。"
+}
