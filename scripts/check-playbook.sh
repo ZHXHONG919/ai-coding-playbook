@@ -185,6 +185,7 @@ required=(
   "evals/goal-execute/pre-cr-validation-cap.md"
   "evals/goal-execute/ui-evidence-by-result.md"
   "evals/goal-execute/local-todo-does-not-block-next-task.md"
+  "evals/review/preserve-existing-behavior.md"
   "evals/review/ui-drift-gate-impeccable.md"
   "profiles/nest-react-postgres.md"
   "skills/ai-coding-playbook/SKILL.md"
