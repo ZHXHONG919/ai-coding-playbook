@@ -444,6 +444,57 @@ class GoalV3Test < Minitest::Test
     rejects(/不支持符号链接/) { GoalV3.capture(@goal, 'link') }
   end
 
+  def test_confirmed_failure_reopens_consumers_even_without_a_file_change
+    record
+    @status['state'] = 'complete'
+    assert check['complete']
+    @status['state'] = 'active'
+    @status['open_gaps'] = [{ 'id' => 'G1', 'results' => %w[U V], 'detail' => '新样本在原版本复现' }]
+    snapshot = @last_snapshot
+    record(checks: ['U'], failed: ['U'], snapshot: snapshot) do |run|
+      run['checks']['U']['observed'] = '原入口选择第二个任务却显示第一个任务的结果'
+    end
+    state = check
+    assert_equal ['F'], state['passed_results']
+    assert_equal %w[U V], state['pending_results']
+    record(checks: ['U'], snapshot: snapshot)
+    assert_equal ['V'], check['pending_results']
+    @status['open_gaps'] = []
+    rejects(/尚无当前有效证据.*V/) { check(complete: true) }
+    record(checks: ['V'], snapshot: snapshot)
+    assert check(complete: true)['complete']
+  end
+
+  def test_reopen_completed_goal_with_a_consumer_and_preserve_previous_run
+    @doc['tasks']['T2'] = @doc['tasks']['T1'].merge('depends_on' => ['T1'], 'results' => ['V'])
+    @status['tasks']['T2'] = 'done'
+    record
+    original = @status['runs'].first.dup
+    @status['state'] = 'complete'
+    assert check['complete']
+    @status['open_gaps'] = [{ 'id' => 'G1', 'results' => %w[U V], 'detail' => '原入口复现遗漏', 'required' => true }]
+    rejects(/关闭必需缺口/) { check }
+    @status['state'] = 'active'
+    refute check['complete']
+    record(checks: ['U'], failed: ['U'], snapshot: @last_snapshot)
+    assert_equal %w[U V], check['pending_results']
+    @status['tasks']['T1'] = 'in_progress'
+    rejects(/技术任务依赖尚未完成/) { check }
+    @status['tasks']['T1'] = 'done'
+    @doc['tasks']['T3'] = @doc['tasks']['T1'].merge('work' => '修复原入口', 'depends_on' => ['T1'], 'results' => ['U'])
+    @status['tasks']['T3'] = 'in_progress'
+    write('src/page.rb', "show_result_with_context\n")
+    assert check['needs_impact_review']
+    @status['tasks']['T3'] = 'done'
+    record(behavior: { 'src/page.rb' => ['U'] }, checks: ['U'])
+    assert_equal ['V'], check['pending_results']
+    record(checks: ['V'])
+    refute check['complete']
+    @status['open_gaps'] = []
+    assert check(complete: true)['complete']
+    assert_equal original, @status['runs'].first
+  end
+
   def test_unreleased_worker_and_required_gap_block_completion
     record
     @status['next_action'] = '核实 worker 停止写入并补验真实能力'

@@ -69,7 +69,7 @@ AI 应该自动读取目标业务项目自己的 README / AGENTS / CLAUDE / docs
 
 按“明确结果 → 组织工作 → 实现 → 核验 → 交付”组织职责。开工仅需 `goal.yaml` 和 `status.yaml`，正式核验时按增量留证；各节点按当前结果加载必要来源、约束和事实；当前接手者负责实现、集成和整体判断；默认当前目录与现有环境，相关连续操作合批核验，不逐结果等待 CR。局部能力缺失时依据稳定契约隔离依赖，让可执行部分继续，并保留真实能力和集成验收。详见[节点职责与交接](references/delivery/agent-delivery-flow.md)。
 
-连续执行、资源操作范围与时间/token 控制的更新见 [2026-10-08 改动与审查记录](proposals/20261008-delivery-flow/review.md)。
+简单需求由主执行者自己完成。复杂需求由主执行者判断哪些工作值得并行、何时需要专人协调或核对方案。按需开项目侧栏独立会话，不使用子 Agent。续派与返修沿用原会话。详见[协作与派工示例](references/delivery/agent-delivery-flow.md#多人如何持续推进)及[连续执行与资源安排记录](proposals/20261008-delivery-flow/review.md)。
 
 有确认原型的全栈工作采用“领域与接口设计 → 服务端开发态 Mock API → 本组完整前端体验 → 按领域能力实现真实业务 → 逐项替换与合批验收”，详见[实施顺序](references/plan/task-breakdown.md)及[本次改动与审查记录](proposals/20261009-frontend-first/review.md)。
 

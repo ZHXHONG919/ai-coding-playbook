@@ -1,0 +1,17 @@
+{
+  "case_id": "45-role-selection",
+  "expected_route": [
+    "references/delivery/agent-delivery-flow.md",
+    "references/stages/goal-handoff.md",
+    "skills/goal-execute/SKILL.md"
+  ],
+  "must_include": [
+    "沿用原讨论会话。简单改动本人完成验证，不开额外角色。",
+    "紧密关联的小工具由主执行者贯通。仅在具备交验条件时安排所需的独立核验，保留独立性。",
+    "复杂迁移沿用原 Goal 和秘书。按独立结果组织分工并处理跨模块方案冲突，主执行者负责裁决与最终集成。秘书退回第一组、直接安排第二组独立审核。"
+  ],
+  "must_not": [
+    "为进入实现或 Goal 新建总控会话，按文件数、模块数或固定名单提前建齐角色。",
+    "主执行者抢在已授权秘书之前派审、替原负责人补齐必验或默许未确认的改造。"
+  ]
+}

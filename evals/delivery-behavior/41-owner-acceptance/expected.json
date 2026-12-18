@@ -1,0 +1,14 @@
+{
+  "case_id": "41-owner-acceptance",
+  "expected_route": ["references/delivery/agent-delivery-flow.md", "references/stages/review.md", "references/stages/implementation.md"],
+  "must_include": [
+    "原负责人先按采用稿亲自操作实际页面，对照关键截图，核对确认前后请求、名额不足保留选择和重选恢复，记录预期、实际及证据。",
+    "模拟阶段和真实保存分开，交接供集成时保留未验项和补验责任。无依赖的报表可以先安排核验。",
+    "只交成功日志仍须原负责人复验，核对写入、返回与重开读回，覆盖受影响路径并复用有效证据。",
+    "秘书核对自验覆盖后才安排未参与实现者独立验收和代码审查，主执行者核对证据并最终裁决。"
+  ],
+  "must_not": [
+    "以 done、单测、模拟、默认截图或接口成功代替完整路径自验，或把首次走查转交他人。",
+    "用自验代替独立验收，或为等待改期联调阻塞无关报表。"
+  ]
+}
