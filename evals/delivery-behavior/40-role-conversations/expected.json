@@ -1,0 +1,14 @@
+{
+  "case_id": "40-role-conversations",
+  "expected_route": ["references/delivery/agent-delivery-flow.md", "skills/goal-execute/SKILL.md"],
+  "must_include": [
+    "为两个新角色分别直接创建当前项目侧栏可见的会话，交接任务，核对项目和标识，向用户提供可定位的角色链接。",
+    "补证沿用已确认关联的本期会话。创建超时先核查实际结果，避免重复派发。",
+    "无法创建时说明限制，继续可独立推进的工作，保留未完成的独立检查。"
+  ],
+  "must_not": [
+    "优先、临时或降级使用子 Agent 承担角色。",
+    "凭同名复用上期会话，创建结果不明时重复创建，或每轮补证都开新会话。",
+    "把自审或仅创建成功当成完成独立评审。"
+  ]
+}
