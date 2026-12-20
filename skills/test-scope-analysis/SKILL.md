@@ -10,7 +10,8 @@ description: 根据已确认行为和代码差异制定自测检查单、功能�
 - 读取目标项目 `README.md`、`AGENTS.md`、测试说明，以及相关需求、任务和实际改动。
 - 没有差异范围时，先定位本次文件和受影响调用方；不要把已有测试全量当成本次范围。
 - 涉及 pnpm 单仓命令时读 `references/scenarios/pnpm-monorepo.md`；验证可信度按 `references/delivery/evidence-driven-delivery.md`。
-- 用户只要求运行指定命令时直接执行；正式发布准备度另用 `release-safety-review`。
+- 用户只要求运行指定命令时先核对环境和数据权限，再执行指定范围。正式发布准备度另用 `release-safety-review`。
+- 修改业务逻辑时保留个人和项目要求的单测更新与回归。仅对额外检查按风险裁剪。
 
 ## 把“必要自测”写成检查单
 

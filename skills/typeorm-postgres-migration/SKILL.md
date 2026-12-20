@@ -14,13 +14,13 @@ description: 指导和审查 TypeORM 实体与 PostgreSQL SQL 迁移。
 
 ## 配套规则
 
-- 任何 DB、Entity、migration、索引或唯一约束变更都按复杂方案处理，先读取 `references/stages/plan.md` 和 `references/plan/*`。
+- 方案范围按 `references/stages/plan.md` 选择。复用已有契约的局部调整按实际影响判断，涉及不可逆迁移、共享约束变化或复杂恢复时按复杂方案处理。
 - 设计或 Review migration 时必须读取 `references/review-kit/database.md`。
 - 表设计前必须完成领域抽象、业务结构图和字段归属判断，避免把任务上下文、关系字段或计算结果误写进核心资产表。
 
 ## SQL Checklist
 
-- `CREATE TABLE IF NOT EXISTS`
+- 已确认可建的表使用 `CREATE TABLE IF NOT EXISTS`，幂等语法不授予建表权限。
 - `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`
 - `CREATE INDEX IF NOT EXISTS`
 - 大表索引用 `CREATE INDEX CONCURRENTLY`，且不要放在事务里。

@@ -110,7 +110,7 @@ prototype/<surface-or-feature>/
 
 适用时机：
 
-- 生成或评审静态原型前，如果目标项目存在 `.agents/skills/impeccable/SKILL.md`，先读取该 skill。
+- 生成或评审静态原型前按 Playbook 入口的版本选择规则读取 Impeccable。未指定版本且项目有 `.agents/skills/impeccable/SKILL.md` 时读取该文件。
 - 原型完成后，使用 impeccable 的 audit / critique / polish 视角检查信息层级、视觉层级、交互状态、响应式、可访问性和常见 AI UI 反模式。
 - 实现阶段对照已确认的 `ui-flow.md` / `prototype/` 检查页面偏差时，遵循 `references/stages/implementation.md` 的“界面和中途变更”规则。
 
@@ -130,7 +130,7 @@ prototype/<surface-or-feature>/
 - 已确认的布局、字号层级、配色、密度、图形和关键控件形态也是用户决定，优先于通用审美建议。按稿实现时用 impeccable 查溢出、可访问性、遗漏状态及还原偏差；风格建议单列，不直接改稿来消除实现差异。
 - 已授权的调整和技术问题修复同步到原有来源；删除提示、替换示例数据等局部授权，不能扩张成重新设计。没有改稿授权时保留确认稿，差异交主线程修复实现或记录能力缺口，不主动发起一轮产品选择。
 - 如果发现主用户路径、审核对象、状态流、权限或操作矩阵需要变化，开工前同步 UI Flow / 方案并收口关键产品选择；开工后由主线程按中央节点规则处理，保留确认结果，自主调整技术实现或隔离缺口，不默认重新向用户确认。用户主动明确的新要求直接同步。
-- 目标项目未安装 impeccable 时，不阻塞原型阶段；改用本 skill 的静态原型要求和浏览器 smoke 做自审。
+- 没有可用的 impeccable 且用户未要求必须使用时，不阻塞原型阶段；改用本 skill 的静态原型要求和浏览器 smoke 做自审。
 
 Product Flow Gate（首次确认；已确认并授权落地后不反复进入）：
 
@@ -145,7 +145,7 @@ Product Flow Gate（首次确认；已确认并授权落地后不反复进入）
 - 需求确认阶段：至少有页面流 / 审核对象草图，用来确认用户看什么、审什么、改什么。
 - Product Flow Gate 前：补 `ui-flow.md` 初版和必要的静态原型，用页面路径反推 ViewModel、API、状态、权限和错误态。
 - Product Flow Gate 前：记录 Open Design decision；`run` 要记录 project/run/artifact、采用稿和拒绝稿，`existing-baseline` 要记录已确认 baseline，`skip` 要记录跳过原因和替代验证方式，`blocked` 要记录 blocker 并回到阻塞处理。
-- Product Flow Gate 前：如目标项目已安装 impeccable，必须完成一次 impeccable 视角的原型质量检查，并记录采纳项、拒绝项和需要回到需求 / 方案确认的阻塞项。
+- Product Flow Gate 前：如已按入口定位到可用的 impeccable，必须完成一次 impeccable 视角的原型质量检查，并记录采纳项、拒绝项和需要回到需求 / 方案确认的阻塞项。
 - 详细技术方案前：核心静态原型或等价 UI flow 必须经用户确认；主链路页面、操作矩阵、状态映射和浏览器 smoke 路径不能再悬空。
 - 详细技术方案阶段：如技术约束反推需要调整原型或主用户路径，回到 UI Flow / 原型阶段并再次确认，不要静默改方案。
 - 实现阶段：优先迁移采用稿的结构、样式和可复用组件，再接真实数据；框架转换和项目外壳适配保持确认效果。微调限于已声明允许差异，不能自行改变视觉决定、审核对象、状态流或主操作路径。采用稿交接、首次运行校准和验收按 `references/delivery/evidence-driven-delivery.md` 执行。
