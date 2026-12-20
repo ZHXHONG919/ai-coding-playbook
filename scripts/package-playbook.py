@@ -14,7 +14,7 @@ def build(root, output, candidate=False):
     require(docs, '请先将已采用规则合入本地 main，或明确使用 --candidate 打包当前候选')
     origin = git(root, 'remote', 'get-url', 'origin').decode().strip()
     require(re.fullmatch(r'https://github\.com/[\w.-]+/[\w.-]+', origin), '请使用不含凭据的 GitHub HTTPS 来源')
-    files = ('install.command', 'scripts/install-rules.sh', 'scripts/global_rules.py', 'docs/global-rules.md')
+    files = ('install.command', 'scripts/install-rules.sh', 'scripts/global_rules.py', 'scripts/playbook-events.m', 'docs/global-rules.md')
     if not candidate:
         for path in files:
             require((root/path).read_bytes() == git(root,'show','refs/heads/main:'+path),

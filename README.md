@@ -215,7 +215,7 @@ AI_CODING_SKILLS_DIR=/path/to/skills bash scripts/install-skills.sh --target cur
 
 先阅读[全部共享规则](rules/)及[安装说明](docs/global-rules.md)。可以直接让 Agent 拉取最新 `main` 并运行 `bash install.command --target all`，安装或升级 Codex、反重力和 Cursor。首次默认三端，旧版不指定目标时保留已选范围。安装说明提供可转发给同事的指令及单端选项。
 
-登录 macOS 时自动检查已配置的远端 `main`，也可执行 `bash install.command --sync` 立即同步。仓库版还会在本地 `main` 变化时同步，不定时轮询。用 `bash install.command --check` 校验，用 `bash install.command --uninstall` 还原。后续只需在 Playbook 维护共享内容。
+登录 macOS、解锁和从系统休眠中唤醒时自动检查已配置的远端 `main`。连续唤醒和解锁合并处理，成功检查后 60 秒内跳过重复事件。旧版请让 Agent 执行一次 `bash install.command` 升级。可随时执行 `bash install.command --sync` 立即同步。仓库版还会在本地 `main` 变化时同步，不定时轮询。用 `bash install.command --check` 校验，用 `bash install.command --uninstall` 还原。后续只需在 Playbook 维护共享内容。
 
 ## 维护原则
 

@@ -56,6 +56,8 @@ required=(
   "install.command"
   "scripts/package-playbook.py"
   "scripts/global_rules.py"
+  "scripts/playbook-events.m"
+  "scripts/test-playbook-events.m"
   "scripts/install-rules.sh"
   "scripts/test-global-rules.py"
   "docs/global-rules.md"
