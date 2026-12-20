@@ -41,12 +41,12 @@ description: 创建、更新、审查或整理 Codex、Cursor 和 Claude Code �
 ### Skills（全局、按需）
 
 - 安装到 `~/.codex/skills`、`~/.cursor/skills`、`~/.claude/skills`。
-- 默认用 `bash scripts/install-skills.sh --target <tool>` 安装实时链接。若 Codex 或 Antigravity 已一键安装共享版本，按维护仓库的 `docs/global-rules.md` 检查与更新。快照只供执行工作流，修改源文件时先从安装记录确认维护仓库及开发分支。
+- 默认用 `bash scripts/install-skills.sh --target <tool>` 安装实时链接。若 Codex、Antigravity 或 Cursor 已一键安装共享版本，按维护仓库的 `docs/global-rules.md` 检查与更新。快照只供执行工作流，修改源文件时先从安装记录确认维护仓库及开发分支。
 - 实时链接模式下，有 overlay 的 skill（如 `ai-coding-playbook`）安装到 `platforms/.build/<tool>/`。
 
 ### Rules（项目或用户常驻）
 
-- **Cursor**：User Rules + 项目 `.cursor/rules/*.mdc` + `AGENTS.md`。
+- **Cursor**：受管 sessionStart 共享规则 + User Rules + 项目 `.cursor/rules/*.mdc` + `AGENTS.md`。
 - **Codex / Claude Code**：项目 `AGENTS.md`、`CLAUDE.md`。
 - 业务项目规则由项目维护，Playbook 在 `agents/` 提供模板。个人规则不复制进业务项目或专项 Skill。
 - 不要把整份 `AGENTS.md` 路由表或 `references/` 塞进 User Rules。

@@ -72,7 +72,7 @@
 | 全栈页面方案 / UI flow / 静态原型 | `skills/fullstack-ui-prototype/SKILL.md` + `skills/react-vite-feature/SKILL.md` + `references/scenarios/nest-react-postgres.md`；命中 Open Design 使用门禁时追加 `references/scenarios/open-design.md` |
 | AI provider / AI 媒体链路 | `skills/ai-provider-integration/SKILL.md` + `references/scenarios/ai-media-pipeline.md` |
 | Chrome 插件 / 采集链路 | `skills/browser-extension-development/SKILL.md` + `references/scenarios/chrome-extension.md` |
-| 维护 Codex 与 Antigravity 的共享全局规则或本机补充 | 先读 `docs/global-rules.md`，在维护仓库的 `rules/` 修改共享正文。本机补充留在用户目录，不写入团队仓库。校验候选内容，按已授权范围采用。不得直接编辑平台生成文件。 |
+| 维护 Codex、Antigravity 与 Cursor 的共享全局规则或本机补充 | 先读 `docs/global-rules.md`，在维护仓库的 `rules/` 修改共享正文。本机补充留在用户目录，不写入团队仓库。校验候选内容，按已授权范围采用。不得直接编辑平台生成文件。 |
 | Skill 创建 / 维护 / 规则沉淀 | `skills/skill-maintenance/SKILL.md` |
 | Prompt / AGENTS / SKILL.md 互转 | `skills/skill-prompt-convert/SKILL.md` |
 | 根据项目生成架构图 / ER 图 / 数据流图 | `skills/codegen-diagram/SKILL.md` + 匹配的 `references/plan/*` |

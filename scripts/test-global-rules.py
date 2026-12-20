@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """独立临时目录覆盖迁移、实际 Git 读取、平台交付与回滚，不加载用户启动项。"""
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -73,11 +74,12 @@ class RulesTest(unittest.TestCase):
                 source.mkdir(parents=True)
             (self.local.skills / name).symlink_to(source)
         for name in ('AGENTS.md', 'references/stages/review.md', 'scripts/read-plan-context.py',
-                     'platforms/codex/overlays/ai-coding-playbook.md'):
+                     'platforms/codex/overlays/ai-coding-playbook.md',
+                     'platforms/cursor/overlays/ai-coding-playbook.md'):
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, path)
-        self.git('add', 'skills', 'AGENTS.md', 'references', 'scripts', 'platforms/codex')
+        self.git('add', 'skills', 'AGENTS.md', 'references', 'scripts', 'platforms/codex', 'platforms/cursor')
         self.entry = self.local.skills / 'ai-coding-playbook/SKILL.md'
         self.react = self.local.skills / 'react-vite-feature/SKILL.md'
 
@@ -139,13 +141,116 @@ class RulesTest(unittest.TestCase):
         for name in ('AGENTS.md', 'skills/ai-coding-playbook/SKILL.md',
                      'skills/react-vite-feature/SKILL.md', 'references/stages/review.md',
                      'scripts/read-plan-context.py', 'platforms/codex/overlays/ai-coding-playbook.md',
+                     'platforms/cursor/overlays/ai-coding-playbook.md',
                      'install.command', 'scripts/global_rules.py', 'scripts/install-rules.sh'):
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT/name, path)
-        self.git('add', 'skills', 'AGENTS.md', 'references', 'scripts', 'platforms/codex', 'install.command')
+        self.git('add', 'skills', 'AGENTS.md', 'references', 'scripts', 'platforms/codex', 'platforms/cursor', 'install.command')
         self.commit('team release')
         self.accept()
+
+    def cursor_rules(self):
+        obj = json.loads(self.local.hooks.read_bytes())
+        entries = obj['hooks']['sessionStart']
+        self.assertEqual(entries.count(self.local.cursor_hook), 1)
+        command = self.local.cursor_hook['command']
+        self.assertTrue(command.startswith('/bin/cat '))
+        return json.loads(subprocess.check_output(['/bin/sh', '-c', command]))['additional_context'].encode()
+
+    def test_cursor_only_and_restore_existing_hooks(self):
+        self.team_project()
+        self.local.hooks.parent.mkdir()
+        original = b'{"version":1,"hooks":{"sessionStart":[{"command":"other"}],"stop":[]}}'
+        self.local.hooks.write_bytes(original)
+        self.local.install_shared(self.root, 'cursor')
+        self.local.install_shared(self.root)
+        self.assertEqual(self.cursor_rules(), self.original)
+        self.assertIn(b'other', self.local.hooks.read_bytes())
+        self.assertFalse(self.local.personal.exists())
+        self.assertFalse(self.local.skills.exists())
+        self.assertFalse(self.local.config.exists())
+        self.assertFalse(self.codex.is_symlink())
+        self.assertFalse(self.first.exists())
+        self.local.restore()
+        self.assertEqual(self.local.hooks.read_bytes(), original)
+
+    def test_cursor_migration_and_isolation(self):
+        self.team_project()
+        self.local.install_shared(self.root, 'both')
+        self.assertFalse(self.local.hooks.exists())
+        self.local.personal.write_bytes(b'codex private')
+        self.local.sync()
+        self.local.cursor_skills.mkdir(parents=True)
+        entry = self.local.cursor_skills/'ai-coding-playbook'
+        old = self.root/'platforms/.build/cursor'/entry.name
+        entry.symlink_to(old)
+        react = self.local.cursor_skills/'react-vite-feature'
+        react.symlink_to(self.root/'skills'/react.name)
+        self.local.install_shared(self.root, 'all')
+        self.assertEqual(self.cursor_rules(), self.original)
+        self.assertIn(b'codex private', self.codex.read_bytes())
+        overlay = self.root/'platforms/cursor/overlays/ai-coding-playbook.md'
+        self.assertTrue((entry/'SKILL.md').read_bytes().startswith(overlay.read_bytes()))
+        self.assertNotEqual((entry/'SKILL.md').read_bytes(),
+                            (self.local.skills/entry.name/'SKILL.md').read_bytes())
+        self.assertEqual((react/'SKILL.md').read_bytes(), (self.root/'skills'/react.name/'SKILL.md').read_bytes())
+        prior = (entry/'SKILL.md').read_bytes()
+        overlay.write_bytes(overlay.read_bytes().replace(b'description: >', b'description: >\n  draft'))
+        self.git('add', 'platforms')
+        self.file.write_bytes(self.file.read_bytes()+b'- draft\n')
+        self.commit('candidate')
+        self.local.sync()
+        self.assertEqual(self.cursor_rules(), self.original)
+        self.assertEqual((entry/'SKILL.md').read_bytes(), prior)
+        self.accept()
+        self.local.sync(local_only=True)
+        self.assertIn(b'- draft', self.cursor_rules())
+        self.assertTrue((entry/'SKILL.md').read_bytes().startswith(overlay.read_bytes()))
+        self.local.restore()
+        self.assertEqual(os.readlink(entry), str(old))
+        self.assertEqual(os.readlink(react), str(self.root/'skills'/react.name))
+        self.assertFalse(self.local.hooks.exists())
+
+    def test_cursor_conflict_and_failed_activation(self):
+        self.team_project()
+        self.local.install_shared(self.root, 'both')
+        version = self.local.current.resolve()
+        self.local.cursor_skills.mkdir(parents=True)
+        self.local.hooks.write_text('invalid')
+        with self.assertRaises(ValueError):
+            self.local.install_shared(self.root, 'all')
+        self.assertEqual(self.local.hooks.read_text(), 'invalid')
+        self.local.hooks.unlink()
+        conflict = self.local.cursor_skills/'react-vite-feature'
+        conflict.mkdir()
+        with self.assertRaisesRegex(ValueError, '同名'):
+            self.local.install_shared(self.root, 'all')
+        self.assertTrue(conflict.is_dir())
+        conflict.rmdir()
+        with patch.object(self.local, 'sync', side_effect=OSError('readback')):
+            with self.assertRaises(OSError):
+                self.local.install_shared(self.root, 'all')
+        self.assertEqual(self.local.current.resolve(), version)
+        self.assertFalse(self.local.hooks.exists())
+        self.assertFalse(os.path.lexists(conflict))
+        self.local.sync(check=True)
+
+    def test_cursor_hook_drift_and_later_edits(self):
+        self.team_project()
+        self.local.install_shared(self.root)
+        obj = json.loads(self.local.hooks.read_bytes())
+        entries = obj['hooks']['sessionStart']
+        entries.append({'command':'another'})
+        entries.remove(self.local.cursor_hook)
+        self.local.hooks.write_bytes(rules.formatted(obj))
+        with self.assertRaisesRegex(ValueError, 'Cursor'):
+            self.local.sync()
+        entries.append(self.local.cursor_hook)
+        self.local.hooks.write_bytes(rules.formatted(obj))
+        self.local.restore()
+        self.assertEqual(json.loads(self.local.hooks.read_bytes())['hooks']['sessionStart'],
+                         [{'command':'another'}])
 
     def test_shared_clean_install_and_remove(self):
         self.team_project()
@@ -283,6 +388,7 @@ class RulesTest(unittest.TestCase):
         self.git('push','origin','HEAD:main')
         trigger(self.local.plist)
         self.assertIn(b'login release', self.codex.read_bytes())
+        self.assertIn(b'login release', self.cursor_rules())
         self.local.personal.write_bytes(b'local addition')
         trigger(self.local.local_plist)
         self.assertTrue(self.codex.read_bytes().endswith(b'local addition'))
@@ -293,6 +399,7 @@ class RulesTest(unittest.TestCase):
         self.git('remote','set-url','origin',str(self.home/'unavailable'))
         trigger(self.local.local_plist)
         self.assertIn(b'local release',self.codex.read_bytes())
+        self.assertIn(b'local release', self.cursor_rules())
         self.local.sync(check=True)
         self.git('remote','set-url','origin',str(remote))
         self.local.sync()
@@ -304,6 +411,7 @@ class RulesTest(unittest.TestCase):
         self.assertNotIn(b'manual release',self.codex.read_bytes())
         self.local.sync()
         self.assertIn(b'manual release',self.codex.read_bytes())
+        self.assertIn(b'manual release', self.cursor_rules())
         self.local.restore()
         self.assertFalse(self.local.local_plist.exists())
 
@@ -374,6 +482,7 @@ class RulesTest(unittest.TestCase):
         self.assert_installed(self.original)
         info = json.loads(self.local.manifest.read_bytes())
         self.assertEqual(info['portable'],origin)
+        self.assertEqual(self.cursor_rules(), self.original)
         self.assert_login_only()
         # 用本地 Git 替换网络传输，核实接收者从初装快照切换到新 main。
         self.file.write_bytes(self.file.read_bytes()+b'- new team release\n')
@@ -397,6 +506,16 @@ class RulesTest(unittest.TestCase):
         run('--shared','--target','antigravity')
         self.assert_login_only(local=False)
         run('--restore')
+        run('--shared', '--target', 'both')
+        self.git('remote','set-url','origin','https://github.com/other/repo.git')
+        with self.assertRaisesRegex(ValueError, '来源不一致'):
+            self.local.install_shared(self.root, 'all')
+        self.git('remote','set-url','origin',origin)
+        self.local.install_shared(self.root, 'all')
+        self.assertNotIn('portable', json.loads(self.local.manifest.read_bytes()))
+        self.assertIn(b'new team release', self.cursor_rules())
+        self.assert_login_only()
+        self.local.restore()
 
     def test_shared_new_skill_and_conflict(self):
         self.team_project()
@@ -417,6 +536,7 @@ class RulesTest(unittest.TestCase):
         path.rmdir()
         self.local.sync()
         self.assertTrue(path.is_symlink())
+        self.assertTrue((self.local.cursor_skills/path.name/'SKILL.md').is_file())
         self.assertEqual((source/'SKILL.md').read_bytes(), (path/'SKILL.md').read_bytes())
         self.assertIn(b'joint update', self.codex.read_bytes())
         self.local.sync(check=True)

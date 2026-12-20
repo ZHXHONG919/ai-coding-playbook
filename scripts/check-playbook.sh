@@ -650,7 +650,9 @@ if (not info.get("portable") and Path(info["root"]) != root) or sorted(info.get(
   else
     check_install_target "codex" "$HOME/.codex/skills"
   fi
-  check_install_target "cursor" "$HOME/.cursor/skills"
+  if [[ ! -f "$manifest" ]] || ! grep -q '"cursor_links"' "$manifest"; then
+    check_install_target "cursor" "$HOME/.cursor/skills"
+  fi
 else
   echo "仓库模式：未读取或修改全局安装链接。"
 fi

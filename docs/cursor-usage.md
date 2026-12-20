@@ -2,7 +2,11 @@
 
 > AI Coding Playbook 在 Cursor 中的安装方式，以及 Rules 与 Skills 的分工。
 
-## 安装（全局 Skill）
+## 共享全局规则与 Skill（macOS）
+
+让 Agent 在最新 main 执行 `bash install.command --target all`，或首次只接入 Cursor 时用 `--target cursor`。使用 [Cursor Hooks](https://cursor.com/docs/hooks) 的 sessionStart 加载共享规则，Skill 按需触发。具体升级、校验和还原见[安装说明](global-rules.md)。
+
+## 仅安装实时链接的全局 Skill
 
 ```bash
 cd /path/to/ai-coding-playbook

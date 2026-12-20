@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从已采用的 Playbook 规则生成两个平台的全局指令，仅依赖 Python 标准库。"""
+"""从已采用的 Playbook 规则生成三个平台的全局指令，仅依赖 Python 标准库。"""
 import argparse
 import fcntl
 import hashlib
@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import plistlib
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -73,7 +74,7 @@ def git(root, *args):
 RUNTIME = ('AGENTS.md', 'README.md', 'references', 'templates', 'skills', 'profiles',
            'workflows', 'agents', 'docs/examples', 'docs/global-rules.md', 'docs/codex-usage.md',
            'docs/cursor-usage.md', 'docs/conversation-usage.md', 'docs/adoption-guide.md',
-           'platforms/codex/overlays',
+           'platforms/codex/overlays', 'platforms/cursor/overlays',
            'scripts/read-plan-context.py', 'scripts/goal-v3.rb', 'scripts/check-goal.rb')
 OVERLAYS = 'platforms/codex/overlays/'
 
@@ -114,14 +115,21 @@ def runtime(root, tree=None):
     for name in ('AGENTS.md', 'skills/ai-coding-playbook/SKILL.md', OVERLAYS+'ai-coding-playbook.md',
                  'references/stages/review.md', 'scripts/read-plan-context.py'):
         require(files.get(name), f'工作流缺失：{name}')
+    cursor = 'platforms/cursor/overlays/'
+    require(files.get(cursor+'ai-coding-playbook.md'), '缺少 Cursor 入口描述')
     for name in skill_names(files):
         key = f'skills/{name}/SKILL.md'
         header, sep, body = files[key].partition(b'\n---\n')
-        header = files.pop(OVERLAYS+name+'.md', header+sep)
-        require(sep and body.strip() and header.startswith(b'---\n') and header.endswith(sep)
-                and f'name: {name}'.encode() in header.splitlines() and b'\ndescription:' in header,
-                f'Skill 名称、描述或正文异常：{name}')
-        files[key] = header + body
+        for prefix, destination in ((OVERLAYS, key), (cursor, 'cursor/' + key)):
+            header_data = files.pop(prefix+name+'.md', header+sep)
+            require(sep and body.strip() and header_data.startswith(b'---\n') and header_data.endswith(sep)
+                    and f'name: {name}'.encode() in header_data.splitlines() and b'\ndescription:' in header_data,
+                    f'Skill 名称、描述或正文异常：{name}')
+            files[destination] = header_data + body
+    # Cursor 使用独立的触发描述，技能内引用的脚本和参考文件也必须随版本切换。
+    for path, data in list(files.items()):
+        if path.startswith('skills/'):
+            files.setdefault('cursor/' + path, data)
     return {'playbook/' + name: data for name, data in files.items()}
 
 
@@ -257,10 +265,22 @@ class Changes:
                 self.write(path, old)
 
 
+TARGETS = {
+    'codex': ('codex',),
+    'antigravity': ('antigravity',),
+    'cursor': ('cursor',),
+    'both': ('codex', 'antigravity'),
+    'all': ('codex', 'antigravity', 'cursor'),
+}
+
+
 class Installation:
     def __init__(self, home):
         self.base = home / '.local/share/ai-coding-playbook/global-rules'
         self.skills = home / '.codex/skills'
+        self.cursor_skills = home / '.cursor/skills'
+        self.hooks = home / '.cursor/hooks.json'
+        self.cursor_hook = {'command': '/bin/cat ' + shlex.quote(str(self.base / 'current/cursor-context.json'))}
         self.current = self.base / 'current'
         self.backup = self.base / 'original'
         self.manifest = self.base / 'installation.json'
@@ -276,8 +296,28 @@ class Installation:
         self.personal = home / '.config/ai-coding-playbook/codex.md'
 
     def select(self, target):
-        self.dest = [p for p in self.all_rules if target == 'both' or
-                     (target == 'codex') == (p.name == 'AGENTS.md')]
+        self.clients = TARGETS[target]
+        self.dest = [p for p in self.all_rules
+                     if ('codex' if p.name == 'AGENTS.md' else 'antigravity') in self.clients]
+
+    def cursor_config(self, installed):
+        require(not self.hooks.is_symlink(), 'Cursor hooks.json 是独立链接，保留原配置')
+        obj = json.loads(self.hooks.read_bytes()) if self.hooks.exists() else {'version': 1}
+        require(isinstance(obj, dict) and obj.get('version') == 1
+                and isinstance(obj.setdefault('hooks', {}), dict), 'Cursor hooks.json 格式异常')
+        entries = obj['hooks'].setdefault('sessionStart', [])
+        require(isinstance(entries, list) and all(isinstance(x, dict) for x in entries),
+                'Cursor sessionStart 格式异常')
+        owned = [x for x in entries if 'ai-coding-playbook/global-rules/current/cursor-context.json' in str(x.get('command', ''))]
+        require(owned == ([self.cursor_hook] if installed else []),
+                'Cursor 会话入口缺失、重复或冲突，保留原配置')
+        return obj, entries
+
+    def link_groups(self):
+        if 'codex' in self.clients:
+            yield 'codex', self.skills, 'skill_links', self.current / 'playbook/skills'
+        if 'cursor' in self.clients:
+            yield 'cursor', self.cursor_skills, 'cursor_links', self.current / 'playbook/cursor/skills'
 
     def ag_config(self):
         require(not self.config.is_symlink(), '反重力配置是独立链接，未覆盖')
@@ -291,8 +331,11 @@ class Installation:
         obj = self.ag_config()
         shared = str(self.current / 'playbook/skills')
         allowed = [shared]
-        if info['target'] == 'both':
+        if 'codex' in self.clients:
             allowed.append(str(self.skills))
+        if 'registration' in info:
+            require(info['registration'] in allowed, '反重力登记路径异常')
+            allowed = [info['registration']]
         for entry in obj['entries']:
             if entry['path'] in allowed:
                 require(isinstance(entry.get('exclude', []), list)
@@ -304,7 +347,11 @@ class Installation:
 
     def generated(self, info, source, extra=None):
         docs = dict(source)
-        if info['target'] != 'antigravity':
+        if 'cursor' in self.clients:
+            require(all(f'playbook/cursor/skills/{name}/SKILL.md' in docs for name in skill_names(docs)),
+                    '安装包缺少 Cursor Skill，请使用新版安装包')
+            docs['cursor-context.json'] = formatted({'additional_context': docs['AGENTS.md'].decode()})
+        if 'codex' in self.clients:
             if extra is None:
                 require(self.personal.is_file() and not self.personal.is_symlink(),
                         '本机 Codex 补充规则丢失或变为链接，保留原版本')
@@ -363,19 +410,29 @@ class Installation:
             require(version_key(package) == metadata['version'] and skill_names(package)
                     and 'AGENTS.md' in package, '安装包缺失或内容不一致')
             root = self.base / 'source.git'
+        from_bundle = previous and previous.get('portable') and not package
         if previous:
-            require(previous['root'] == str(root), '已绑定其他仓库，请核对安装来源')
+            if from_bundle:
+                origin = git(root, 'remote', 'get-url', 'origin')
+                require(origin.decode().strip() == previous['portable'] and digest(origin) == previous['origin'],
+                        '本地仓库与已安装包的来源不一致，保留原安装')
+            else:
+                require(previous['root'] == str(root), '已绑定其他仓库，请核对安装来源')
             self.select(previous.get('target', 'both'))
             before = self.verify(previous)
             self.verify_backup(previous)
-            require(not target or target == previous.get('target', 'both'),
+            require(not target or target == 'all' or target == previous.get('target', 'both'),
                     '已安装到其他目标，切换前请先卸载以恢复原入口')
         else:
             require(not self.backup.exists() and not os.path.lexists(self.current),
                     '已有未登记的安装或备份，保留现场')
-        target = target or (previous or {}).get('target', 'both')
+        old_clients = self.clients if previous else ()
+        target = target or (previous.get('target', 'both') if previous else 'all')
         self.select(target)
         info = dict(previous or {}, root=str(root), target=target, format=3)
+        if from_bundle:
+            info.pop('portable')
+            info.pop('seed', None)
         if package:
             require(not previous or info.get('portable') == url, '安装包来源变化，保留原安装')
             info['portable'] = url
@@ -394,6 +451,9 @@ class Installation:
             info['seed'] = snapshot(self.base, source).name
         elif previous and previous.get('format') == 3:
             source = self.source(info)
+            if from_bundle:
+                local = git(root, 'rev-parse', 'refs/heads/main').decode().strip()
+                info['applied'] = newer_main(root, info.get('applied'), local)
         else:
             source = main_rules(root, skills=True)
             if source is None:
@@ -404,23 +464,33 @@ class Installation:
                         '迁移时必须完整保留已生效的原规则')
                 info['seed'] = snapshot(self.base, source).name
         names = skill_names(source)
-        links = dict(info.get('skill_links', {}))
-        require(not links or sorted(links) == names, 'Skill 清单已改变，请先核对原安装')
+        info.setdefault('skill_links', {})
         changes = Changes()
         backup = {}
         if not previous:
             require(not os.path.lexists(self.plist), '保留已有同名启动项')
             info['original'] = {}
-            for p in self.dest + [self.command]:
-                require(not p.is_symlink(), f'保留已有链接：{p}')
-                if p.exists():
-                    data = p.read_bytes()
-                    require(p.name == 'AGENTS.md' or (p == self.command and digest(data) == LEGACY)
-                            or data == source.get(p.name), f'已有独立内容，未覆盖：{p}')
-                    backup[p] = data
-                    info['original'][p.name] = digest(data)
+        new_paths = [p for p in self.dest if
+                     ('codex' if p.name == 'AGENTS.md' else 'antigravity') not in old_clients]
+        for p in new_paths + ([] if previous else [self.command]):
+            require(not p.is_symlink(), f'保留已有链接：{p}')
+            if p.exists():
+                data = p.read_bytes()
+                require(p.name == 'AGENTS.md' or (p == self.command and digest(data) == LEGACY)
+                        or data == source.get(p.name), f'已有独立内容，未覆盖：{p}')
+                backup[p] = data
+                info['original'][p.name] = digest(data)
+        if 'cursor' in self.clients and 'cursor' not in old_clients:
+            obj, entries = self.cursor_config(False)
+            if self.hooks.exists():
+                backup[self.hooks] = self.hooks.read_bytes()
+                info['original'][self.hooks.name] = digest(backup[self.hooks])
+            entries.append(self.cursor_hook)
+            data = formatted(obj)
+            info['added_hook'] = digest(data)
+            changes.file(self.hooks, data)
         extra = b''
-        if target != 'antigravity':
+        if 'codex' in self.clients:
             override = self.skills.parent / 'AGENTS.override.md'
             require(not override.exists() or not override.read_bytes().strip(),
                     '已有 AGENTS.override.md 会覆盖全局规则，未修改')
@@ -434,10 +504,13 @@ class Installation:
                 extra = local
             else:
                 changes.file(self.personal, extra)
-            if not links:
-                for name in names:
-                    link = self.skills / name
-                    expected = root / ('platforms/.build/codex' if name == 'ai-coding-playbook'
+        for client, folder, key, dest in self.link_groups():
+            links = info.setdefault(key, {})
+            require(set(links).issubset(names), 'Skill 清单已改变，请先核对原安装')
+            for name in names:
+                link = folder / name
+                if name not in links:
+                    expected = root / (f'platforms/.build/{client}' if name == 'ai-coding-playbook'
                                        else 'skills') / name
                     if os.path.lexists(link):
                         require(link.is_symlink() and os.readlink(link) == str(expected),
@@ -445,16 +518,14 @@ class Installation:
                         links[name] = str(expected)
                     else:
                         links[name] = None
-        info['skill_links'] = links
+                changes.link(link, dest / name)
         info['names'] = names
         docs = self.generated(info, source, extra)
         version = snapshot(self.base, docs)
         changes.link(self.current, version)
         for path in self.dest:
             changes.link(path, self.current / path.name)
-        for name in links:
-            changes.link(self.skills / name, self.current / 'playbook/skills' / name)
-        if target != 'codex':
+        if 'antigravity' in self.clients:
             for name in names:
                 require(not os.path.lexists(self.config.parent / 'skills' / name),
                         f'反重力已有同名技能，保留现场：{name}')
@@ -469,7 +540,7 @@ class Installation:
         if not package:
             common = (root / Path(git(root, 'rev-parse', '--git-common-dir').decode().strip())).resolve()
             watch = [str(common / p) for p in ('refs/heads', 'refs/heads/main', 'packed-refs')]
-        if target != 'antigravity':
+        if 'codex' in self.clients:
             watch.extend([str(self.personal), str(self.personal.parent)])
         job = dict(Label=LABEL, RunAtLoad=True, ProgramArguments=['/usr/bin/python3', str(self.command)],
                    StandardOutPath=str(self.base / 'sync.log'), StandardErrorPath=str(self.base / 'sync.log'))
@@ -527,14 +598,14 @@ class Installation:
             if before != docs:
                 changes.link(self.current, snapshot(self.base, docs))
             for name in sorted(set(names) - set(info['names'])):
-                if info['target'] != 'codex':
+                if 'antigravity' in self.clients:
                     require(not os.path.lexists(self.config.parent / 'skills' / name),
                             f'反重力已有同名技能，保留现场：{name}')
-                if info['target'] != 'antigravity':
-                    link = self.skills / name
+                for _, folder, key, dest in self.link_groups():
+                    link = folder / name
                     require(not os.path.lexists(link), f'已有同名技能，保留现场：{link}')
-                    changes.link(link, self.current / 'playbook/skills' / name)
-                    info['skill_links'][name] = None
+                    changes.link(link, dest / name)
+                    info[key][name] = None
             info['names'] = names
             changes.file(self.manifest, formatted(info))
             try:
@@ -553,9 +624,19 @@ class Installation:
         self.verify(info)
         self.verify_backup(info)
         changes = Changes()
-        for name, source in info['skill_links'].items():
-            link = self.skills / name
-            changes.pending[link] = changes.read(link), source
+        for _, folder, key, _ in self.link_groups():
+            for name, source in info[key].items():
+                link = folder / name
+                changes.pending[link] = changes.read(link), source
+        if 'cursor' in self.clients:
+            old = changes.read(self.hooks)
+            if digest(old[0]) == info['added_hook']:
+                new = changes.read(self.backup / self.hooks.name)
+            else:
+                obj, entries = self.cursor_config(True)
+                entries.remove(self.cursor_hook)
+                new = (formatted(obj), old[1])
+            changes.pending[self.hooks] = old, new
         if 'local_plist' in info:
             changes.pending[self.local_plist] = changes.read(self.local_plist), None
         for path in self.dest + [self.command, self.plist]:
@@ -693,7 +774,15 @@ class Installation:
     def verify(self, info):
         if info.get('format') == 3:
             self.select(info['target'])
-            if info['target'] != 'antigravity':
+            if 'cursor' in self.clients:
+                self.cursor_config(True)
+            for _, folder, key, dest in self.link_groups():
+                require(sorted(info[key]) == info['names'], f'Skill 登记不全：{folder}')
+                for name in info[key]:
+                    link = folder / name
+                    require(link.is_symlink() and os.readlink(link) == str(dest / name),
+                            f'Skill 入口有独立改动：{link}')
+            if 'codex' in self.clients:
                 override = self.skills.parent / 'AGENTS.override.md'
                 require(not override.exists() or not override.read_bytes().strip(),
                         'AGENTS.override.md 正在覆盖共享规则')
@@ -710,7 +799,7 @@ class Installation:
             require(path.is_symlink() and os.readlink(path) == str(self.current / path.name),
                     f'全局入口有独立改动，未覆盖：{path}')
         current = Path(os.readlink(self.current))
-        for name in info.get('skill_links', {}):
+        for name in (() if info.get('format') == 3 else info.get('skill_links', {})):
             link = self.skills / name
             require(link.is_symlink() and os.readlink(link) == str(self.current / 'playbook/skills' / name),
                     f'Skill 入口有独立改动：{link}')
@@ -789,9 +878,9 @@ def main():
     options.add_argument('--verify-install', action='store_true', help='还原前检查本机安装和备份')
     options.add_argument('--restore', action='store_true', help='由 install-rules.sh 调用')
     options.add_argument('--local-only', action='store_true', help='同步本地 main 和补充规则，不访问远端')
-    options.add_argument('--check', action='store_true', help='只读校验当前采用版本与两个平台')
+    options.add_argument('--check', action='store_true', help='只读校验当前采用版本与已接入平台')
     options.add_argument('--shared', action='store_true', help='一键安装共享规则和工作流')
-    parser.add_argument('--target', choices=['codex','antigravity','both'])
+    parser.add_argument('--target', choices=tuple(TARGETS))
     parser.add_argument('--follow-origin', action='store_true')
     args = parser.parse_args()
     require(args.shared or not (args.target or args.follow_origin), '安装参数仅限一键安装时使用')

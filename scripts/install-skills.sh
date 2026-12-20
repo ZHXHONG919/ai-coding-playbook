@@ -78,10 +78,13 @@ OVERLAY_DIR="$ROOT_DIR/platforms/$target_name/overlays"
 BUILD_DIR="$BUILD_ROOT/$target_name"
 MANIFEST="$ROOT_DIR/platforms/$target_name/manifest.yaml"
 
-if [[ "$TARGET_DIR" == "$HOME/.codex/skills" && -f "$HOME/.local/share/ai-coding-playbook/global-rules/installation.json" ]] &&
-   grep -q '"skill_links"' "$HOME/.local/share/ai-coding-playbook/global-rules/installation.json" &&
-   ! grep -q '"target": "antigravity"' "$HOME/.local/share/ai-coding-playbook/global-rules/installation.json"; then
-  echo "Codex Skill 已随全局规则同步，保留受管入口。请使用 bash scripts/install-rules.sh --check。" >&2
+managed="$HOME/.local/share/ai-coding-playbook/global-rules/installation.json"
+if [[ -f "$managed" ]] && {
+  { [[ "$TARGET_DIR" == "$HOME/.codex/skills" ]] && grep -q '"skill_links"' "$managed" &&
+    ! grep -Eq '"target": "(antigravity|cursor)"' "$managed"; } ||
+  { [[ "$TARGET_DIR" == "$HOME/.cursor/skills" ]] && grep -q '"cursor_links"' "$managed"; }
+}; then
+  echo "$target_name Skill 已随全局规则同步，保留受管入口。请使用 bash scripts/install-rules.sh --check。" >&2
   exit 1
 fi
 
