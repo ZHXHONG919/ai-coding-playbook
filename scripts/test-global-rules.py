@@ -142,7 +142,7 @@ class RulesTest(unittest.TestCase):
                      'skills/react-vite-feature/SKILL.md', 'references/stages/review.md',
                      'scripts/read-plan-context.py', 'platforms/codex/overlays/ai-coding-playbook.md',
                      'platforms/cursor/overlays/ai-coding-playbook.md',
-                     'install.command', 'scripts/global_rules.py', 'scripts/install-rules.sh'):
+                     'install.command', 'scripts/global_rules.py', 'scripts/install-rules.sh', 'scripts/playbook-events.m'):
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT/name, path)
@@ -354,7 +354,124 @@ class RulesTest(unittest.TestCase):
         self.assertEqual((existing/'SKILL.md').read_text(),'mine')
         self.assertFalse(self.codex.is_symlink())
 
-    def assert_login_only(self, local=True):
+    def test_event_listener_combines_notifications(self):
+        self.team_project()
+        remote = self.home/'remote.git'
+        self.git('clone', '--bare', '.', str(remote))
+        self.git('remote', 'add', 'origin', str(remote))
+        self.local.install_shared(self.root)
+        self.file.write_bytes(self.file.read_bytes()+b'- wake release\n')
+        skill = Path('react-vite-feature/SKILL.md')
+        updated = (self.root/'skills'/skill).read_bytes()+b'\nUpdated on wake\n'
+        (self.root/'skills'/skill).write_bytes(updated)
+        self.git('add', 'skills')
+        self.commit('wake release')
+        self.git('push', 'origin', 'HEAD:main')
+        runner = self.home/'test-events'
+        subprocess.run(['/usr/bin/clang', '-fobjc-arc', '-framework', 'AppKit',
+                        str(ROOT/'scripts/test-playbook-events.m'), '-o', str(runner)], check=True)
+        recorders = []
+        for name in ['wake', 'unlock']:
+            script = self.home/(name+'.py')
+            script.write_text('import sys\nprint("received", *sys.argv[1:])\n')
+            recorders.append(script)
+        result = subprocess.run([runner, *recorders, self.local.command], check=True,
+                                env=dict(os.environ, HOME=str(self.home)), capture_output=True,
+                                text=True, timeout=25)
+        self.assertEqual(result.stdout.count('received --event wake\n'), 1, result)
+        self.assertEqual(result.stdout.count('received --event unlock\n'), 1, result)
+        self.assertEqual(result.stdout.count('wake+unlock'), 1, result)
+        self.assertIn('wake+unlock 检查远端 main', result.stdout)
+        self.assertIn(b'wake release', self.cursor_rules())
+        self.assert_installed(self.cursor_rules())
+        registered = Path(json.loads(self.local.config.read_text())['entries'][0]['path'])
+        for folder in (self.local.skills, self.local.cursor_skills, registered):
+            self.assertEqual((folder/skill).read_bytes(), updated)
+        self.local.sync(check=True)
+
+    def test_event_lock_and_success_window(self):
+        self.team_project()
+        self.git('remote', 'add', 'origin', str(self.root))
+        self.local.install_shared(self.root)
+        env = dict(os.environ, HOME=str(self.home))
+        processes = [subprocess.Popen([self.local.command, '--event', event], env=env,
+                                      stdout=subprocess.PIPE, text=True) for event in ('wake', 'unlock')]
+        output = ''.join(p.communicate(timeout=20)[0] for p in processes)
+        self.assertEqual([p.returncode for p in processes], [0, 0])
+        self.assertEqual(output.count('检查远端 main'), 1)
+        self.assertEqual(output.count('跳过重复事件'), 1)
+        last = json.loads(self.local.manifest.read_text())['last_remote_success']
+        with patch.object(self.local, 'source', wraps=self.local.source) as read:
+            with patch('global_rules.time.time', return_value=last+59):
+                self.local.on_event('unlock')
+                read.assert_not_called()
+                self.local.sync(local_only=True)
+                self.assertTrue(read.call_args.kwargs['local_only'])
+                self.assertEqual(json.loads(self.local.manifest.read_text())['last_remote_success'], last)
+            with patch('global_rules.time.time', return_value=last+60):
+                self.local.on_event('wake')
+                self.assertFalse(read.call_args.kwargs['local_only'])
+                self.assertEqual(read.call_count, 2)
+                self.local.sync()
+                self.assertEqual(read.call_count, 3)
+                self.assertTrue(read.call_args.kwargs['refresh'])
+
+    def test_event_failure_and_recovery(self):
+        self.team_project()
+        self.git('remote', 'add', 'origin', str(self.root))
+        self.local.install_shared(self.root)
+        before = self.local.manifest.read_bytes()
+        self.git('remote', 'set-url', 'origin', str(self.home/'offline'))
+        with self.assertRaisesRegex(ValueError, 'origin'):
+            self.local.on_event('wake')
+        self.assertEqual(self.local.manifest.read_bytes(), before)
+        self.assert_installed(self.original)
+        self.git('remote', 'set-url', 'origin', str(self.root))
+        self.local.on_event('unlock')
+        self.assertIn('last_remote_success', json.loads(self.local.manifest.read_text()))
+        self.local.listener.write_bytes(b'modified')
+        with self.assertRaisesRegex(ValueError, '独立改动'):
+            self.local.sync(check=True)
+
+    def test_event_install_and_rollback(self):
+        self.team_project()
+        self.local.install_shared(self.root)
+        self.assertFalse(self.local.listener.exists())
+        self.assertFalse(self.local.events_plist.exists())
+        self.git('remote', 'add', 'origin', str(self.root))
+        self.local.events_plist.write_bytes(b'independent job')
+        with self.assertRaisesRegex(ValueError, '已有同名'):
+            self.local.install_shared(self.root)
+        self.assertEqual(self.local.events_plist.read_bytes(), b'independent job')
+        self.local.events_plist.unlink()
+        original = subprocess.run
+        def no_compiler(argv, **opts):
+            if argv[0] == '/usr/bin/clang':
+                raise FileNotFoundError('clang')
+            return original(argv, **opts)
+        with patch('global_rules.subprocess.run', side_effect=no_compiler):
+            with self.assertRaisesRegex(FileNotFoundError, 'clang'):
+                self.local.install_shared(self.root)
+        self.local.sync(check=True)
+        with patch.object(self.local, 'sync', side_effect=OSError('readback')):
+            with self.assertRaises(OSError):
+                self.local.install_shared(self.root)
+        self.assertFalse(self.local.listener.exists())
+        self.assertFalse(self.local.events_plist.exists())
+        self.local.sync(check=True)
+        self.local.install_shared(self.root)
+        self.assert_sync_jobs()
+        self.local.restore()
+        self.assertFalse(self.local.events_plist.exists())
+        self.assertFalse(self.local.listener.exists())
+
+    def assert_sync_jobs(self, local=True):
+        listener = plistlib.loads(self.local.events_plist.read_bytes())
+        self.assertEqual(listener['ProgramArguments'], [str(self.local.listener), str(self.local.command)])
+        self.assertTrue(listener['KeepAlive'])
+        self.assertTrue(os.access(self.local.listener, os.X_OK))
+        for key in ('StartInterval', 'StartCalendarInterval', 'WatchPaths'):
+            self.assertNotIn(key, listener)
         job = plistlib.loads(self.local.plist.read_bytes())
         self.assertIs(job['RunAtLoad'], True)
         self.assertNotIn('WatchPaths', job)
@@ -375,7 +492,7 @@ class RulesTest(unittest.TestCase):
         self.git('clone','--bare','.',str(remote))
         self.git('remote','add','origin',str(remote))
         self.local.install_shared(self.root)
-        self.assert_login_only()
+        self.assert_sync_jobs()
         watcher = plistlib.loads(self.local.local_plist.read_bytes())
         self.assertIn(str(self.root/'.git/refs/heads/main'),watcher['WatchPaths'])
         self.assertIn(str(self.local.personal),watcher['WatchPaths'])
@@ -441,6 +558,11 @@ class RulesTest(unittest.TestCase):
         self.local.install_shared(self.root)
         info = json.loads(self.local.manifest.read_bytes())
         old = plistlib.loads(self.local.plist.read_bytes())
+        # 上一代安装没有事件监听器。
+        self.local.listener.unlink()
+        self.local.events_plist.unlink()
+        for key in ('events_plist', 'listener', 'listener_source'):
+            info.pop(key)
         old.update(StartInterval=300,WatchPaths=[str(self.local.personal)])
         self.local.plist.write_bytes(plistlib.dumps(old))
         info['plist']=rules.digest(self.local.plist.read_bytes())
@@ -449,7 +571,7 @@ class RulesTest(unittest.TestCase):
         self.local.manifest.write_bytes(rules.formatted(info))
         self.local.install_shared(self.root)
         self.local.install_shared(self.root)
-        self.assert_login_only()
+        self.assert_sync_jobs()
         self.assert_installed(self.original)
         self.local.restore()
         self.assertFalse(self.local.plist.exists())
@@ -483,7 +605,7 @@ class RulesTest(unittest.TestCase):
         info = json.loads(self.local.manifest.read_bytes())
         self.assertEqual(info['portable'],origin)
         self.assertEqual(self.cursor_rules(), self.original)
-        self.assert_login_only()
+        self.assert_sync_jobs()
         # 用本地 Git 替换网络传输，核实接收者从初装快照切换到新 main。
         self.file.write_bytes(self.file.read_bytes()+b'- new team release\n')
         self.commit('published')
@@ -504,7 +626,7 @@ class RulesTest(unittest.TestCase):
         run('--restore')
         self.assertFalse(os.path.lexists(self.codex))
         run('--shared','--target','antigravity')
-        self.assert_login_only(local=False)
+        self.assert_sync_jobs(local=False)
         run('--restore')
         run('--shared', '--target', 'both')
         self.git('remote','set-url','origin','https://github.com/other/repo.git')
@@ -514,7 +636,7 @@ class RulesTest(unittest.TestCase):
         self.local.install_shared(self.root, 'all')
         self.assertNotIn('portable', json.loads(self.local.manifest.read_bytes()))
         self.assertIn(b'new team release', self.cursor_rules())
-        self.assert_login_only()
+        self.assert_sync_jobs()
         self.local.restore()
 
     def test_shared_new_skill_and_conflict(self):
@@ -556,7 +678,7 @@ class RulesTest(unittest.TestCase):
         self.git('clone','--bare','.',str(remote))
         self.git('remote','add','origin',str(remote))
         self.local.install_shared(self.root,follow=True)
-        self.assert_login_only()
+        self.assert_sync_jobs()
         self.local.sync()
         start = self.git('rev-parse','main')
         self.file.write_bytes(self.file.read_bytes()+b'- remote release\n')

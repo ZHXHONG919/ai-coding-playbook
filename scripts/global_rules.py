@@ -12,6 +12,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 from tempfile import TemporaryDirectory, mkdtemp
 
 PARTS = {
@@ -25,6 +26,7 @@ TITLES = ('研发协作、工作流、数据库和本地验证', '分支与发�
 LABEL = 'com.local.ai-coding-playbook.global-rules'
 LEGACY = 'c23bd54cba2c939fac388806d1eef8e3f917ae87bb389ebac074353ec4acae51'
 SCRIPT = Path(__file__).resolve()
+EVENT_WINDOW = 60
 
 
 def require(ok, message):
@@ -287,6 +289,8 @@ class Installation:
         self.command = home / '.local/bin/sync-codex-antigravity'
         self.plist = home / 'Library/LaunchAgents' / (LABEL + '.plist')
         self.local_plist = self.plist.with_name(LABEL + '.local.plist')
+        self.events_plist = self.plist.with_name(LABEL + '.events.plist')
+        self.listener = self.base / 'playbook-events'
         ag = home / '.gemini/config/rules'
         self.dest = [home / '.codex/AGENTS.md', ag / 'codex-personal-01.md',
                      ag / 'codex-personal-02.md']
@@ -370,7 +374,7 @@ class Installation:
 
     def source(self, info, refresh=False, local_only=False):
         root = Path(info['root'])
-        # 登录和手动同步才访问远端。本地变化只比较已采用版本与本地 main。
+        # 登录、解锁、唤醒和手动同步可访问远端。本地变化只比较已采用版本与本地 main。
         ref = info.get('applied', info.get('start'))
         if info.get('origin') and refresh and not local_only:
             require(digest(git(root, 'remote', 'get-url', 'origin')) == info['origin'],
@@ -398,6 +402,29 @@ class Installation:
             info['applied'] = ref
             info.pop('seed', None)
         return docs
+
+    def install_events(self, info, changes, job):
+        # 仅从用户主动执行的安装入口构建。自动同步不运行拉取到的程序。
+        if 'events_plist' not in info:
+            for path in (self.events_plist, self.listener):
+                require(not os.path.lexists(path), f'已有同名事件监听文件，保留现场：{path}')
+        source = SCRIPT.with_name('playbook-events.m')
+        source_key = digest(source.read_bytes())
+        if info.get('listener_source') != source_key:
+            with TemporaryDirectory(dir=self.base) as tmp:
+                binary = Path(tmp) / self.listener.name
+                subprocess.run(['/usr/bin/clang', '-fobjc-arc', '-framework', 'AppKit',
+                                str(source), '-o', str(binary)], check=True, timeout=90)
+                data = binary.read_bytes()
+            info.update(listener=digest(data), listener_source=source_key)
+            changes.file(self.listener, data, 0o700)
+        # 监听程序升级时同步改变 plist，安装脚本据此重新加载进程。
+        event_job = dict(job, Label=LABEL + '.events', KeepAlive=True,
+                         ProgramArguments=[str(self.listener), str(self.command)],
+                         EnvironmentVariables={'PLAYBOOK_LISTENER_VERSION': info['listener']})
+        plist = plistlib.dumps(event_job)
+        info['events_plist'] = digest(plist)
+        changes.file(self.events_plist, plist)
 
     def install_shared(self, root, target=None, follow=False):
         previous = json.loads(self.manifest.read_text()) if self.manifest.exists() else None
@@ -544,6 +571,8 @@ class Installation:
             watch.extend([str(self.personal), str(self.personal.parent)])
         job = dict(Label=LABEL, RunAtLoad=True, ProgramArguments=['/usr/bin/python3', str(self.command)],
                    StandardOutPath=str(self.base / 'sync.log'), StandardErrorPath=str(self.base / 'sync.log'))
+        if info.get('origin'):
+            self.install_events(info, changes, job)
         if watch and info.get('origin'):
             require('local_plist' in info or not os.path.lexists(self.local_plist),
                     '已有同名本机规则启动项，保留原文件')
@@ -607,6 +636,9 @@ class Installation:
                     changes.link(link, dest / name)
                     info[key][name] = None
             info['names'] = names
+            if info.get('origin') and not local_only:
+                # 与采用版本一并落盘。切换失败时原子回滚，下次解锁仍可检查。
+                info['last_remote_success'] = time.time()
             changes.file(self.manifest, formatted(info))
             try:
                 changes.apply()
@@ -637,6 +669,9 @@ class Installation:
                 entries.remove(self.cursor_hook)
                 new = (formatted(obj), old[1])
             changes.pending[self.hooks] = old, new
+        if 'events_plist' in info:
+            for path in (self.events_plist, self.listener):
+                changes.pending[path] = changes.read(path), None
         if 'local_plist' in info:
             changes.pending[self.local_plist] = changes.read(self.local_plist), None
         for path in self.dest + [self.command, self.plist]:
@@ -792,6 +827,9 @@ class Installation:
         installed = [(self.command, 'script'), (self.plist, 'plist')]
         if 'local_plist' in info:
             installed.append((self.local_plist, 'local_plist'))
+        if 'events_plist' in info:
+            installed.extend([(self.events_plist, 'events_plist'), (self.listener, 'listener')])
+            require(os.access(self.listener, os.X_OK), '事件监听器无法执行，请核对权限')
         for path, key in installed:
             require(not path.is_symlink() and digest(path.read_bytes()) == info[key],
                     f'本机安装文件有独立改动：{path}')
@@ -808,6 +846,18 @@ class Installation:
         require(current.name == version_key(docs),
                 '检测到全局规则被单独修改，保留现场，请先对比原文')
         return docs
+
+    def on_event(self, event):
+        # CLI 已取得与登录、手动和本地更新共用的 sync.lock，排队事件重新读最新结果。
+        info = json.loads(self.manifest.read_text())
+        require('events_plist' in info and info.get('origin'), '尚未启用事件同步')
+        elapsed = time.time() - info.get('last_remote_success', 0)
+        print(time.strftime('%Y-%m-%d %H:%M:%S'), event, end=' ', flush=True)
+        if 0 <= elapsed < EVENT_WINDOW:
+            print('近期已成功检查，跳过重复事件')
+            return
+        print('检查远端 main', flush=True)
+        self.sync_shared(info, check=False)
 
     def sync(self, check=False, local_only=False):
         info = json.loads(self.manifest.read_text())
@@ -877,6 +927,7 @@ def main():
     options.add_argument('--install', action='store_true', help='由 install-rules.sh 调用')
     options.add_argument('--verify-install', action='store_true', help='还原前检查本机安装和备份')
     options.add_argument('--restore', action='store_true', help='由 install-rules.sh 调用')
+    options.add_argument('--event', choices=('wake', 'unlock', 'wake+unlock'), help='由会话事件监听器调用')
     options.add_argument('--local-only', action='store_true', help='同步本地 main 和补充规则，不访问远端')
     options.add_argument('--check', action='store_true', help='只读校验当前采用版本与已接入平台')
     options.add_argument('--shared', action='store_true', help='一键安装共享规则和工作流')
@@ -900,6 +951,8 @@ def main():
             local.install_shared(root, args.target, args.follow_origin)
         elif args.install or args.with_skills:
             local.install_shared(root)
+        elif args.event:
+            local.on_event(args.event)
         elif args.restore or args.verify_install:
             local.restore(args.verify_install)
         else:
