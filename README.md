@@ -22,6 +22,7 @@
 ```text
 ai-coding-playbook/
 ├── README.md
+├── rules/                  # 共享全局规则源，供 Codex 和 Antigravity 共用
 ├── agents/                 # 可复制到业务项目根目录的 Agent 行为规则模板
 ├── references/             # 新版活规则：阶段、方案、review-kit、场景专项
 ├── workflows/              # 旧版工作流说明，保留兼容已有引用
@@ -147,7 +148,7 @@ cp agents/CLAUDE.template.md /path/to/project/CLAUDE.md
 直接阅读：
 
 ```bash
-cd /Users/xiaohong.zhxh/projectInfo/luseek/ai-coding-playbook
+cd /path/to/ai-coding-playbook
 less README.md
 ```
 
@@ -208,6 +209,12 @@ AI_CODING_SKILLS_DIR=/path/to/skills bash scripts/install-skills.sh --target cur
 | 技术栈画像 | `profiles/` | 中 | Nest/React/Postgres、Chrome Extension、AI pipeline |
 | 业务事实 | 业务项目自身 | 低 | 域名、端口、模块名、凭据、发布机、具体数据表 |
 
+## 一键安装共享全局规则（macOS）
+
+先阅读[全部共享规则](rules/)及[安装说明](docs/global-rules.md)。双击 `install.command` 或执行 `bash install.command`，默认同时接入 Codex 和反重力。只需一个客户端时加 `--target codex` 或 `--target antigravity`。这会安装所有共享规则和工作流，保留已有本机补充、独立技能及其他配置。
+
+登录 macOS 时自动检查已配置的远端 `main`，也可执行 `bash install.command --sync` 立即同步。仓库版还会在本地 `main` 变化时同步，不定时轮询。用 `bash install.command --check` 校验，用 `bash install.command --uninstall` 还原。后续只需在 Playbook 维护共享内容。
+
 ## 维护原则
 
 1. 这里沉淀“跨项目原则”，不要写业务专属逻辑。
@@ -260,7 +267,7 @@ Open Design 产物进入工作流后，应记录到 `ui-flow.md`、`prototype/` 
 
 ## Impeccable 接入
 
-`impeccable` 是目标业务项目可选安装的前端/UI 质量增强 skill。playbook 不把它当作通用必装 skill；只有目标项目存在 `.agents/skills/impeccable/SKILL.md` 时才启用，未安装时不阻塞流程。
+`impeccable` 是可选的前端质量检查技能。按入口的版本选择规则使用指定版本，未指定时可用目标项目的 `.agents/skills/impeccable/SKILL.md`。未要求使用且没有可用版本时继续自审。
 
 默认阶段映射：
 

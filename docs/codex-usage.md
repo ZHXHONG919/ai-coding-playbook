@@ -4,6 +4,8 @@
 
 ## 安装（全局 Skill）
 
+以下命令用于实时链接模式。已采用[全局规则与 Skill 一键安装](global-rules.md)时，用 `bash scripts/install-rules.sh --check` 检查受管入口。该模式下，Codex 和反重力共用已采用版本，入口在快照内定位配套工作流。
+
 ```bash
 cd /path/to/ai-coding-playbook
 bash scripts/install-skills.sh --target codex

@@ -62,7 +62,7 @@ python3 <选定根>/scripts/read-plan-context.py method --root <选定根> --mod
 - 只在聊天讨论，不要求切分支或建文件。要求落盘时按 references/stages/feature-kickoff.md 的 doc-write gate 和 references/git-safety.md 检查分支，plan.md与需求稿放项目约定位置；保存轻量方案不升级全套。
 - 用户最新确认的业务规则优先于工程直觉，不以更保守、更安全或技术限制悄悄改变按钮、数量、人工边界。高影响口径冲突只阻塞依赖部分，不能任选一种实现。
 - 新的主用户路径需要确认，已有确认基线及后续授权直接复用。涉及后台、审核、批量等界面，已有UI Flow/等价路径用于设计，不重复生成原型或停顿。
-- Open Design按 references/scenarios/open-design.md 判断；局部字段、按钮、文案、间距不默认使用。目标项目已安装 impeccable 时按本次原型变化选择检查，已有有效结论复用。
+- Open Design按 references/scenarios/open-design.md 判断；局部字段、按钮、文案、间距不默认使用。个人规则已指定可用版本或目标项目已安装 impeccable 时，先按入口定位版本，再按本次原型变化选择检查，已有有效结论复用。
 
 ## 最新要求与一致性
 

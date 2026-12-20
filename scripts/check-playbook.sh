@@ -53,6 +53,13 @@ required=(
   "evals/plan/task-package-replay-20261023.md"
   "docs/releases/20261023-task-breakdown.md"
 
+  "install.command"
+  "scripts/package-playbook.py"
+  "scripts/global_rules.py"
+  "scripts/install-rules.sh"
+  "scripts/test-global-rules.py"
+  "docs/global-rules.md"
+  "evals/global-rules.md"
   "scripts/check-goal.rb"
   "scripts/goal-v3.rb"
   "scripts/test-goal-v3.rb"
@@ -539,6 +546,12 @@ if ! { grep -q 'references/stages/goal-handoff.md' "$ROOT_DIR/references/stages/
   exit 1
 fi
 
+# 只检查候选规则和临时测试目录，不触碰本机同步任务。
+bash -n "$ROOT_DIR/install.command"
+bash -n "$ROOT_DIR/scripts/install-rules.sh"
+python3 -B "$ROOT_DIR/scripts/global_rules.py" --validate
+python3 -B "$ROOT_DIR/scripts/test-global-rules.py"
+
 # 验证唯一受支持的 v3 契约；结构测试不等同于 Agent 行为评测。
 if ! command -v ruby >/dev/null 2>&1; then
   echo "Goal 契约检查需要 Ruby（仅使用标准库），未执行检查。" >&2
@@ -623,7 +636,20 @@ check_install_target() {
 }
 
 if [ "$REPO_ONLY" = false ]; then
-  check_install_target "codex" "$HOME/.codex/skills"
+  manifest="$HOME/.local/share/ai-coding-playbook/global-rules/installation.json"
+  if [[ -f "$manifest" ]] && grep -q '"skill_links"' "$manifest"; then
+    python3 -B -c '
+import json, sys
+from pathlib import Path
+info = json.loads(Path(sys.argv[1]).read_text())
+root = Path(sys.argv[2]).resolve()
+if (not info.get("portable") and Path(info["root"]) != root) or sorted(info.get("names", info["skill_links"])) != sorted(p.parent.name for p in (root / "skills").glob("*/SKILL.md")):
+    sys.exit("受管 Skill 的来源或清单不符")
+' "$manifest" "$ROOT_DIR"
+    bash "$ROOT_DIR/scripts/install-rules.sh" --check
+  else
+    check_install_target "codex" "$HOME/.codex/skills"
+  fi
   check_install_target "cursor" "$HOME/.cursor/skills"
 else
   echo "仓库模式：未读取或修改全局安装链接。"

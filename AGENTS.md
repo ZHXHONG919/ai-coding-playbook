@@ -9,9 +9,9 @@
 处理业务项目时：
 
 1. 先取得目标项目自己的 `README.md`、`AGENTS.md`、`CLAUDE.md`，确定项目约定、规则根和任务范围；相关定义由对应阶段按方法选择，不在入口批量预读。方案请求按入口Skill的只读准备动作取得正文。
-2. playbook 只提供通用方法论。
-3. 项目本地事实优先于 playbook 默认规则。
-4. 如果 playbook 与项目文档冲突，遵循项目文档，并简短说明冲突。
+2. 已启用的共享全局规则与本机补充（Rule）规定授权、禁止事项、环境和验收要求。业务项目规定本项目事实和操作流程。一键安装启用全部共享规则。仅安装专项 Skill 时不接管全局规则。
+3. 本入口只选择阶段和技能。`references/` 定义适用条件、先后顺序和通过标准。技能（Skill）按需提供具体做法，示例、命令及工具默认值都不能扩大授权、降低验收要求或要求重复确认。
+4. 用户要求和项目约定优先于通用方法。遇到冲突先核对作用范围和已有授权，明确说明差异。确需澄清时只暂停受影响步骤，继续独立工作。使用 Impeccable 时先按用户指定版本或已启用的个人规则定位，未指定时才选项目版本。
 5. 执行任何 Git 写操作前先遵守 `references/git-safety.md`；默认只允许只读检查和 `git fetch`，不得擅自 `pull`、`merge/rebase main`、`--autostash` 或本地合并受保护主干。
 6. 任务需要访问第三方应用、网站或桌面工具时，先读 `references/delivery/tooling-prerequisites.md`：开工前列出所需 CLI、认证和权限，优先 CLI / 专用连接器 / API；缺失的必要 CLI 按可信来源安装并验证，浏览器或桌面控制只作为最后手段。
 
@@ -44,7 +44,7 @@
 - 用户只要求解释一个概念，且不涉及当前项目方案、实现、测试、Review、发布或排障。
 - 单纯翻译、润色、格式整理，除非内容本身是研发规则、方案或代码 Review。
 - 用户只是问“需要部署服务么 / 本地需不需要部署 / 部署哪个服务 / 只重启哪个 target / deploy 脚本参数是什么意思”时，不自动进入发布阶段；先按上下文回答本地运行、服务范围或命令解释，只有用户明确要发布到测试 / staging / 生产，或已处在 merge / release / hotfix 发布上下文时，才进入发布阶段。
-- 用户只要求“启动 / 停止 / 重启本地服务、看端口、给 URL、查 health”时，只做服务生命周期操作和最小健康检查；不要自动读取历史日志、分析业务问题、修改代码或升级为排障。只有启动失败、health 失败，或用户明确说“排查 / 看报错 / 为什么失败”时，才进入 Bugfix / 排障。
+- 用户只要求“启动 / 停止 / 重启本地服务、看端口、给 URL、查 health”时，启动前仍须核对实际连接目标和环境限制，再做服务生命周期操作和最小健康检查；不要自动读取历史日志、分析业务问题、修改代码或升级为排障。只有启动失败、health 失败，或用户明确说“排查 / 看报错 / 为什么失败”时，才进入 Bugfix / 排障。
 
 ## 阶段路由
 
@@ -72,6 +72,7 @@
 | 全栈页面方案 / UI flow / 静态原型 | `skills/fullstack-ui-prototype/SKILL.md` + `skills/react-vite-feature/SKILL.md` + `references/scenarios/nest-react-postgres.md`；命中 Open Design 使用门禁时追加 `references/scenarios/open-design.md` |
 | AI provider / AI 媒体链路 | `skills/ai-provider-integration/SKILL.md` + `references/scenarios/ai-media-pipeline.md` |
 | Chrome 插件 / 采集链路 | `skills/browser-extension-development/SKILL.md` + `references/scenarios/chrome-extension.md` |
+| 维护 Codex 与 Antigravity 的共享全局规则或本机补充 | 先读 `docs/global-rules.md`，在维护仓库的 `rules/` 修改共享正文。本机补充留在用户目录，不写入团队仓库。校验候选内容，按已授权范围采用。不得直接编辑平台生成文件。 |
 | Skill 创建 / 维护 / 规则沉淀 | `skills/skill-maintenance/SKILL.md` |
 | Prompt / AGENTS / SKILL.md 互转 | `skills/skill-prompt-convert/SKILL.md` |
 | 根据项目生成架构图 / ER 图 / 数据流图 | `skills/codegen-diagram/SKILL.md` + 匹配的 `references/plan/*` |

@@ -28,8 +28,10 @@ description: 创建、更新、审查或整理 Codex、Cursor 和 Claude Code �
 
 | 层级 | 位置 | 维护内容 |
 | --- | --- | --- |
-| 活规则 | `references/` | 阶段、门禁、review-kit、场景 |
-| 通用 skill | `skills/` | 跨项目工作流正文（工具无关） |
+| 共享全局规则 | `rules/` | 一键安装后全部常驻，维护跨任务授权、限制与验收要求，本机补充单独保留 |
+| 入口 | `AGENTS.md` | 按任务路由和处理来源冲突 |
+| 工作流 | `references/` | 阶段、门禁、review-kit、场景 |
+| 通用 skill | `skills/` | 针对具体任务的做法和验证方法，引用对应阶段的通过标准 |
 | 平台差异 | `platforms/<tool>/overlays/` | 仅 frontmatter：description、触发词 |
 | 回归样例 | `evals/` | 路由、输出门禁、禁止行为的可复查样例 |
 | 业务事实 | 业务项目 | `AGENTS.md`、`.cursor/rules/`、发布 SOP |
@@ -39,14 +41,14 @@ description: 创建、更新、审查或整理 Codex、Cursor 和 Claude Code �
 ### Skills（全局、按需）
 
 - 安装到 `~/.codex/skills`、`~/.cursor/skills`、`~/.claude/skills`。
-- 通过 `bash scripts/install-skills.sh --target <tool>` 软链生效。
-- 有 overlay 的 skill（如 `ai-coding-playbook`）安装到 `platforms/.build/<tool>/`。
+- 默认用 `bash scripts/install-skills.sh --target <tool>` 安装实时链接。若 Codex 或 Antigravity 已一键安装共享版本，按维护仓库的 `docs/global-rules.md` 检查与更新。快照只供执行工作流，修改源文件时先从安装记录确认维护仓库及开发分支。
+- 实时链接模式下，有 overlay 的 skill（如 `ai-coding-playbook`）安装到 `platforms/.build/<tool>/`。
 
 ### Rules（项目或用户常驻）
 
 - **Cursor**：User Rules + 项目 `.cursor/rules/*.mdc` + `AGENTS.md`。
 - **Codex / Claude Code**：项目 `AGENTS.md`、`CLAUDE.md`。
-- playbook 只提供 `agents/` 模板，不维护业务项目 Rule 实例。
+- 业务项目规则由项目维护，Playbook 在 `agents/` 提供模板。个人规则不复制进业务项目或专项 Skill。
 - 不要把整份 `AGENTS.md` 路由表或 `references/` 塞进 User Rules。
 
 详见 `docs/cursor-usage.md`、`docs/codex-usage.md`。

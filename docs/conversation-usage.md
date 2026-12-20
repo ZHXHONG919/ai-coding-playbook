@@ -82,7 +82,7 @@ AI 应该先检查当前分支和工作区，只允许 `git fetch` 等只读动�
 ### 技术方案
 
 ```text
-参考 /Users/xiaohong.zhxh/projectInfo/luseek/ai-coding-playbook，帮我为这个需求写技术方案。
+参考 /path/to/ai-coding-playbook，帮我为这个需求写技术方案。
 ```
 
 AI 应该输出：
@@ -137,7 +137,7 @@ Open Design 是可选的设计探索工作台。新页面、大改版、多版�
 
 使用 Open Design 不是“写一段设计建议”。它应通过真实项目/run 工作流完成：定位或创建 Open Design 项目，`start_run` 后用 `get_run` 轮询到终态，再用 `get_artifact` 拉取源文件。Open Design run 通常需要 5-30 分钟；只有收益足够时才启用。
 
-如果目标项目安装了 `.agents/skills/impeccable`，AI 应在前端链路自动选择对应命令：
+按入口选择用户指定、个人规则指定或项目安装的 Impeccable 后，AI 应在前端链路自动选择对应命令：
 
 - UI Flow / 原型需要新建或重构页面结构时，用 `impeccable shape`。
 - 原型完成后，用 `impeccable critique` 做设计审查。
@@ -308,8 +308,8 @@ AI 应该先读项目事实，再输出 Mermaid 图、证据来源和待确认�
 已经可以用“薄 skill + 活规则目录”的方式接入：
 
 - 仓库来源：`skills/ai-coding-playbook/SKILL.md`
-- 安装后位置：`/Users/xiaohong.zhxh/.codex/skills/ai-coding-playbook/SKILL.md`
-- 活规则位置：`/Users/xiaohong.zhxh/projectInfo/luseek/ai-coding-playbook`
+- 安装后位置：`~/.codex/skills/ai-coding-playbook/SKILL.md`
+- 活规则位置：`/path/to/ai-coding-playbook`
 
 这个 skill 只负责触发和路由，不复制规则内容。真正的规则仍在 playbook 目录里。
 
