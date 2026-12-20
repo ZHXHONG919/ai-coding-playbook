@@ -25,7 +25,9 @@
 
 如果 AI-Ready 结论是 `Not Ready`，先补项目入口和最小验证链路，再引入复杂多 Agent 协作。
 
-## 2. 安装全局 Skills（推荐）
+## 2. 安装全局 Skills
+
+macOS 上的 Codex、反重力和 Cursor 可由 Agent [安装并更新共享规则与 Skill](global-rules.md)。以下命令仅供未接管的客户端单独安装 Skill，已有独立内容时请先核实再替换。
 
 ```bash
 cd /path/to/ai-coding-playbook

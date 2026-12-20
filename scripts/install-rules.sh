@@ -40,7 +40,7 @@ case "${1:-}" in
     fi
     ;;
   --help|-h)
-    echo "bash install.command [--target both|codex|antigravity]"
+    echo "bash install.command [--target all|both|codex|antigravity|cursor]"
     echo "bash install.command --check|--sync|--uninstall"
     ;;
   *)

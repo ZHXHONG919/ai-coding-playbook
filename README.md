@@ -120,6 +120,8 @@ bash scripts/check-playbook.sh --repo-only
 
 ### 2. 安装为 Codex / Cursor / Claude Skill
 
+需要同时管理共享规则和 Skill 时，使用 [macOS 三端安装](docs/global-rules.md)。以下方式仅安装实时链接的 Skill。
+
 安装后，AI 工具更容易自动识别“梳理需求、做方案、执行任务”等短指令：
 
 ```bash
@@ -211,7 +213,7 @@ AI_CODING_SKILLS_DIR=/path/to/skills bash scripts/install-skills.sh --target cur
 
 ## 一键安装共享全局规则（macOS）
 
-先阅读[全部共享规则](rules/)及[安装说明](docs/global-rules.md)。双击 `install.command` 或执行 `bash install.command`，默认同时接入 Codex 和反重力。只需一个客户端时加 `--target codex` 或 `--target antigravity`。这会安装所有共享规则和工作流，保留已有本机补充、独立技能及其他配置。
+先阅读[全部共享规则](rules/)及[安装说明](docs/global-rules.md)。可以直接让 Agent 拉取最新 `main` 并运行 `bash install.command --target all`，安装或升级 Codex、反重力和 Cursor。首次默认三端，旧版不指定目标时保留已选范围。安装说明提供可转发给同事的指令及单端选项。
 
 登录 macOS 时自动检查已配置的远端 `main`，也可执行 `bash install.command --sync` 立即同步。仓库版还会在本地 `main` 变化时同步，不定时轮询。用 `bash install.command --check` 校验，用 `bash install.command --uninstall` 还原。后续只需在 Playbook 维护共享内容。
 
