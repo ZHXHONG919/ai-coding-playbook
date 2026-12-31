@@ -61,6 +61,7 @@
 | 按 Goal 执行 / 续跑 goal / 从 status.yaml next_action 继续 | `skills/goal-execute/SKILL.md` + `references/stages/implementation.md` + `references/git-safety.md` |
 | Review / 检查代码 / 看风险 | `references/stages/review.md` + `skills/ts-code-review/SKILL.md`；按风险选择 `references/review-kit/` 对应专项 |
 | bug / 报错 / 排障 / 事故分析 | `references/stages/bugfix.md` + `references/git-safety.md` + `workflows/incident-workflow.md` |
+| 本地自动化验证工具排障 / 截图超时 / 浏览器或模拟器假死 / 掉登录态 | `skills/ui-automation-recovery/SKILL.md`；按需读取同目录 `references/tool-patterns.md`（不用于纯单测、静态编译或业务代码排障） |
 | 发布前检查 / 回滚方案 / Go No-Go / 上线 / 发版 / 发测试 / 发生产 / 已 merge 或明确发布上下文中的部署下 | `references/stages/release.md` + `references/git-safety.md` + `skills/release-safety-review/SKILL.md` |
 | Git 分支 / pull / merge main / rebase main / 同步主干 / 更新 base / force push / 冲突处理 | `references/git-safety.md` |
 | 测试范围 / 测试策略 | `skills/test-scope-analysis/SKILL.md` + `references/scenarios/pnpm-monorepo.md` |

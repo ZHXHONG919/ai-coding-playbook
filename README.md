@@ -252,6 +252,7 @@ AI_CODING_SKILLS_DIR=/path/to/skills bash scripts/install-skills.sh --target cur
 | `typeorm-postgres-migration` | TypeORM 实体与 PostgreSQL 迁移设计/评审 |
 | `ai-provider-integration` | AI 提供方、降级、成本保护和冒烟验证 |
 | `browser-extension-development` | Chrome 插件、内容脚本、后台脚本和采集流程 |
+| `ui-automation-recovery` | 本地自动化验证工具（浏览器、开发者工具、模拟器、联调脚本）的探活定界、恢复与降级取证 |
 | `skill-maintenance` | 创建、维护、评审和沉淀多工具 Agent Skill |
 | `skill-prompt-convert` | 提示词、AGENTS/CLAUDE 规则与 SKILL.md 互转 |
 | `codegen-diagram` | 基于项目事实生成 Mermaid 架构图、ER 图、状态图、数据流图 |
